@@ -1,0 +1,19 @@
+        .o.   .o.   .o.   .o.
+        +o+   +o+   +o+   +o+
+       `+++++++++++++++++++++++++.
+     `+++++++++++++++++++++++++++.
+.oo+++++.-------------------.+++++oo.
+-ooooooo:                   .ooooooo-
+   `oooo:                   .oooo.
+.ooooooo:     .sssssss.     .ooooooo.
+-ooooooo:     sssssssss     .ooooooo-
+   `oooo:     sssssssss     .oooo.
+.sssssss:     sssssssss     .sssssss.
+-sssssss:     .sssssss.     .sssssss-
+   `ssss:                   .ssss.
+.sssssss:                   .sssssss.
+-sssssss`-------------------.sssssss-
+   `sssssssssssssssssssssssssssss.
+   `-----------------------------.
+        +o+   +o+   +o+   +o+
+        .o.   .o.   .o.   .o.

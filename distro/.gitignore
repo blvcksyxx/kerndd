@@ -1,0 +1,13 @@
+# Downloaded upstream source and archives
+/downloads/
+
+# Generated build trees and target toolchains
+/build/
+/toolchain/
+
+# Generated images and release outputs
+/output/
+/dist/
+*.iso
+*.img
+*.qcow2
