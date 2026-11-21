@@ -1,0 +1,7 @@
+project: Linux kernel
+version: 6.18.64
+repository: https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+stable_branch: linux-6.18.y
+release_tag: v6.18.64
+commit: fd7cfd39c88596fec816639ad83cbf3e9d316372
+architecture_target: x86_64

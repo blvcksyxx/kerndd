@@ -55,7 +55,7 @@ A minimal shell boot may fit a much smaller memory budget than the full installe
 
 Initial direction:
 
-- Kernel: upstream Linux source at the root of the `blvcksyxx/kerndd` GitHub fork, synchronized through a separate `upstream` remote.
+- Kernel: upstream Linux source at the root of the `blvcksyxx/kerndd` GitHub fork, synchronized through a separate `upstream` remote. The first x86_64 prototype baseline is Linux 6.18.64, pinned to commit `fd7cfd39c88596fec816639ad83cbf3e9d316372` on the stable `linux-6.18.y` line; see [`distro/sources/kernel.lock`](../sources/kernel.lock).
 - Distribution infrastructure: all kerndd build orchestration and distribution-specific files live under `distro/`; the kernel source remains at the repository root.
 - Kernel modifications: configuration and small, documented patches in this same fork. Avoid maintaining large invasive changes and preserve upstream build infrastructure.
 - C library: musl.
@@ -197,16 +197,17 @@ Wi-Fi support should be treated as hardware/firmware dependent. Do not claim uni
 
 ## 13. Development milestones
 
-1. Repository audit and documentation: inspect existing assets, record architecture decisions, create build skeleton.
-2. Fork integration: integrate the existing local distribution skeleton under `distro/` in the `blvcksyxx/kerndd` Linux fork, preserving kernel files, build infrastructure, assets, and history; configure upstream synchronization.
-3. x86_64 bootstrap: build the kernel using its preserved root build system and integrate musl, BusyBox, rootfs, and the distribution pipeline under `distro/` to produce a QEMU-bootable minimal image.
-4. Stable first boot: initramfs, ext4 root, login, console, basic storage and networking.
-5. ISO/Live/rescue: GRUB BIOS/UEFI paths and a minimal Live environment.
-6. Installer: offline installation first, then signed online package retrieval.
-7. Package infrastructure: `.pkg` metadata, repository index, signatures, `kpk` MVP.
-8. Profiles and diagnostics: `kd service`, `kd monitor`, `kd network`, profile image budgets.
-9. i686: separate toolchain/configuration/build and QEMU test.
-10. CI and releases: build artifacts, QEMU smoke tests, checksums, signed metadata, GitHub Releases.
+1. Repository audit and documentation: inspect existing assets, record architecture decisions, create build skeleton. (Complete.)
+2. Fork integration: place distribution infrastructure under `distro/` in the `blvcksyxx/kerndd` Linux fork while preserving kernel files and history; configure upstream synchronization. (Complete.)
+3. Kernel baseline selection: select and pin the Linux 6.18.64 stable release for the first x86_64 prototype. (Complete; see [`distro/sources/kernel.lock`](../sources/kernel.lock).)
+4. x86_64 bootstrap: build the kernel using its preserved root build system and integrate musl, BusyBox, rootfs, and the distribution pipeline under `distro/` to produce a QEMU-bootable minimal image.
+5. Stable first boot: initramfs, ext4 root, login, console, basic storage and networking.
+6. ISO/Live/rescue: GRUB BIOS/UEFI paths and a minimal Live environment.
+7. Installer: offline installation first, then signed online package retrieval.
+8. Package infrastructure: `.pkg` metadata, repository index, signatures, `kpk` MVP.
+9. Profiles and diagnostics: `kd service`, `kd monitor`, `kd network`, profile image budgets.
+10. i686: separate toolchain/configuration/build and QEMU test.
+11. CI and releases: build artifacts, QEMU smoke tests, checksums, signed metadata, GitHub Releases.
 
 ## 14. Non-goals for the first prototype
 
@@ -222,4 +223,4 @@ Wi-Fi support should be treated as hardware/firmware dependent. Do not claim uni
 
 ## 15. Definition of first success
 
-The first milestone is complete only when a clean x86_64 image built from the kerndd repository boots in QEMU, reaches a login prompt, starts BusyBox init successfully, and provides a working shell. Include the exact build command, QEMU command, logs, and measured artifact sizes. Do not mark it complete based only on generated source files.
+The first boot success criterion is met only when a clean x86_64 image built from the kerndd repository boots in QEMU, reaches a login prompt, starts BusyBox init successfully, and provides a working shell. Include the exact build command, QEMU command, logs, and measured artifact sizes. Do not claim boot success based only on generated source files.
