@@ -1,0 +1,84 @@
+#!/bin/ash
+set -eu
+
+case ${1:-} in
+	deconfig|bound|renew) ;;
+	*) exit 0 ;;
+esac
+
+interface=${interface:-}
+case $interface in
+	''|.|..|*[!a-zA-Z0-9_.:-]*)
+		printf '%s\n' 'kerndd: invalid DHCP interface name.' >&2
+		exit 1
+		;;
+esac
+
+# Keep the lock file in place. Unlinking it would let another process lock a
+# different inode while an update is still in progress.
+exec 9> /run/kerndd-resolv.lock
+flock 9
+dns_tmp=
+resolver_tmp=
+event=$1
+cleanup() {
+	status=$?
+	trap - EXIT
+	[ -z "$dns_tmp" ] || rm -f "$dns_tmp" || :
+	[ -z "$resolver_tmp" ] || rm -f "$resolver_tmp" || :
+	if [ "$status" -ne 0 ]; then
+		printf 'kerndd: DHCP %s failed on %s.\n' "$1" "$interface" >&2
+		: > "/run/udhcpc-$interface.hook-failed" || :
+	fi
+	exit "$status"
+}
+trap 'cleanup "$event"' EXIT
+trap 'exit 1' HUP INT TERM
+
+update_resolver() {
+	# The temporary file must be on the same filesystem as resolv.conf.
+	# Create it even when no interfaces currently have DNS servers.
+	resolver_tmp=$(mktemp /etc/.resolv.conf.XXXXXX)
+	for resolver in /run/kerndd-dns-*; do
+		[ -f "$resolver" ] || continue
+		cat "$resolver" >> "$resolver_tmp"
+	done
+	chmod 644 "$resolver_tmp"
+	mv -f "$resolver_tmp" /etc/resolv.conf
+	resolver_tmp=
+}
+
+case $event in
+	deconfig)
+		rm -f "/run/udhcpc-$interface.lease"
+		ip addr flush dev "$interface" 2>/dev/null || ifconfig "$interface" 0.0.0.0
+		ip route del default dev "$interface" 2>/dev/null || :
+		rm -f "/run/kerndd-dns-$interface"
+		update_resolver
+		;;
+	bound|renew)
+		rm -f "/run/udhcpc-$interface.lease"
+		ifconfig "$interface" "$ip" netmask "${subnet:-255.255.255.0}" up
+		set -f
+		for gateway in ${router:-}; do
+			ip route replace default via "$gateway" dev "$interface"
+			break
+		done
+		dns_tmp=$(mktemp /run/.kerndd-dns.XXXXXX)
+		for server in ${dns:-}; do
+			printf 'nameserver %s\n' "$server" >> "$dns_tmp"
+		done
+		set +f
+		if [ -s "$dns_tmp" ]; then
+			chmod 644 "$dns_tmp"
+			mv -f "$dns_tmp" "/run/kerndd-dns-$interface"
+			dns_tmp=
+		else
+			rm -f "$dns_tmp" "/run/kerndd-dns-$interface"
+			dns_tmp=
+		fi
+		update_resolver
+		: > "/run/udhcpc-$interface.lease"
+		;;
+esac
+rm -f "/run/udhcpc-$interface.hook-failed"

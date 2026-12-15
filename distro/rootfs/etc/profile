@@ -1,0 +1,50 @@
+if [ -r /etc/TZ ]; then
+	TZ=$(cat /etc/TZ)
+	export TZ
+fi
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+umask 077
+HISTSIZE=1000
+HISTFILESIZE=1000
+if [ "$(id -u)" -eq 0 ]; then
+	HOME=/root
+	cd "$HOME" 2>/dev/null || :
+fi
+if [ -n "${BASH_VERSION:-}" ]; then
+	HISTFILE=${HOME:-/root}/.bash_history
+	HISTCONTROL=ignoredups:ignorespace
+	shopt -s histappend
+	PROMPT_COMMAND='history -a; history -n'
+else
+	HISTFILE=${HOME:-/root}/.ash_history
+fi
+export HISTFILE HISTSIZE HISTFILESIZE
+if [ -n "${BASH_VERSION:-}" ]; then
+	export HISTCONTROL PROMPT_COMMAND
+fi
+if [ ! -e "$HISTFILE" ]; then
+	: >> "$HISTFILE" 2>/dev/null || printf 'kerndd: history file is not writable: %s\n' "$HISTFILE" >&2
+fi
+[ ! -e "$HISTFILE" ] || chmod 600 "$HISTFILE" 2>/dev/null || :
+case $- in
+	*i*)
+		if [ "$(id -u)" -eq 0 ]; then
+			PS1='${USER:-root}@kerndd:\w# '
+		else
+			PS1='${USER:-user}@kerndd:\w$ '
+		fi
+		export PS1
+		if [ -n "${BASH_VERSION:-}" ]; then
+			[ ! -r /etc/bash/bashrc ] || . /etc/bash/bashrc
+		elif [ "${KERNDD_NO_FASTFETCH:-0}" != 1 ] \
+			&& [ "${KERNDD_FASTFETCH_SHOWN:-0}" != 1 ]; then
+			KERNDD_FASTFETCH_SHOWN=1
+			export KERNDD_FASTFETCH_SHOWN
+			if [ -r /etc/kerndd-release ]; then
+				cat /etc/kerndd-release
+				command -v fastfetch >/dev/null 2>&1 && fastfetch || :
+			fi
+		fi
+		;;
+esac

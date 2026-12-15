@@ -1,0 +1,14 @@
+#!/bin/ash
+case " $(cat /proc/cmdline) " in
+	*' kerndd.mode=rescue '*) printf '%s\n' 'Rescue root console; networking is disabled.' ;;
+	*' kerndd.mode=installer '*) printf '%s\n' 'Installer recovery shell; run ash for local diagnostics.' ;;
+	*)
+		if [ -r /etc/kerndd-live-release ]; then
+			cat /etc/kerndd-live-release
+		else
+			printf '%s\n' 'Live root console; no SSH or remote root service is enabled.'
+		fi
+		;;
+esac
+stty -ixon -ixoff 2>/dev/null || :
+exec /bin/ash -l -i

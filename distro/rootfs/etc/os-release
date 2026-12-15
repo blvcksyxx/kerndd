@@ -1,0 +1,5 @@
+NAME="kerndd"
+ID=kerndd
+PRETTY_NAME="kerndd v@RELEASE@"
+VERSION_ID=@RELEASE@
+BUILD_ID=@RELEASE@

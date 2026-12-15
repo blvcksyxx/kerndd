@@ -1,0 +1,5 @@
+::sysinit:/etc/init.d/rcS
+tty1::respawn:/sbin/getty -L -n -l /usr/sbin/console-getty 38400 tty1 linux
+ttyS0::respawn:/sbin/getty -L -n -l /usr/sbin/console-getty 115200 ttyS0 vt100
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r

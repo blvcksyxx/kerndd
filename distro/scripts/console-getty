@@ -1,0 +1,13 @@
+#!/bin/ash
+set -eu
+
+case " $(cat /proc/cmdline) " in
+	*' kerndd.mode=installer '*)
+		if [ -x /usr/sbin/installer-login ] && [ -x /usr/sbin/installer-ui ]; then
+			exec /usr/sbin/installer-login
+		fi
+		printf '%s\n' 'kerndd: installer console is unavailable.' >&2
+		exec /bin/ash -l -i
+		;;
+esac
+exec /usr/sbin/live-shell

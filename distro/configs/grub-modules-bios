@@ -1,0 +1,17 @@
+biosdisk
+part_gpt
+part_msdos
+ext2
+fat
+iso9660
+search
+search_fs_file
+search_label
+normal
+configfile
+linux
+serial
+terminal
+echo
+test
+vga_text

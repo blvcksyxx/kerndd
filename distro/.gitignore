@@ -8,6 +8,4 @@
 # Generated images and release outputs
 /output/
 /dist/
-*.iso
-*.img
-*.qcow2
+__pycache__/

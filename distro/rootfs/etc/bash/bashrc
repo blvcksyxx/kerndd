@@ -1,0 +1,11 @@
+case $- in *i*) ;; *) return ;; esac
+
+if [ "${KERNDD_NO_FASTFETCH:-0}" = 1 ] \
+	|| [ "${KERNDD_FASTFETCH_SHOWN:-0}" = 1 ]; then
+	return
+fi
+
+KERNDD_FASTFETCH_SHOWN=1
+export KERNDD_FASTFETCH_SHOWN
+cat /etc/kerndd-release
+command -v fastfetch >/dev/null 2>&1 && fastfetch || :

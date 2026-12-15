@@ -1,0 +1,2 @@
+kerndd v@RELEASE@ Live system. Local root console; no remote login service is enabled.
+Run 'krn install' to start the offline installer.

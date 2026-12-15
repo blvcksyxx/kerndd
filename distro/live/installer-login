@@ -1,0 +1,33 @@
+#!/bin/ash
+set -u
+
+if [ "${KERNDD_INSTALL_REQUEST:-0}" != 1 ]; then
+	case " $(cat /proc/cmdline) " in
+		*' kerndd.mode=installer '*) ;;
+		*) exec /usr/sbin/live-shell ;;
+	esac
+fi
+
+if [ -e /run/kerndd-installer-finished ]; then
+	exec /usr/sbin/live-shell
+fi
+
+if mkdir /run/kerndd-installer-active 2>/dev/null; then
+	cleanup() { rmdir /run/kerndd-installer-active 2>/dev/null || :; }
+	trap cleanup EXIT
+	trap 'cleanup; exit 1' HUP INT TERM
+	if ! /usr/sbin/console-mux /usr/sbin/installer-ui /usr/sbin/installer; then
+		printf '%s\n' 'kerndd: installer exited with an error; use ash for recovery.' >&2
+	fi
+	: > /run/kerndd-installer-finished
+	cleanup
+	trap - EXIT HUP INT TERM
+else
+	while [ ! -e /run/kerndd-installer-finished ] && [ -d /run/kerndd-installer-active ]; do
+		sleep 1
+	done
+fi
+if [ "${KERNDD_INSTALL_REQUEST:-0}" = 1 ]; then
+	exit 0
+fi
+exec /usr/sbin/live-shell

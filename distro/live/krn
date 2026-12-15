@@ -1,0 +1,90 @@
+#!/bin/ash
+set -eu
+
+usage() {
+	cat <<'EOF'
+krn - kerndd Live commands
+Usage: krn <command>
+
+Commands:
+  install  Launch the synchronized offline installer
+  version  Show Live distribution and kernel versions
+  help     Show this help
+EOF
+}
+
+fail() {
+	printf 'krn: %s\n' "$1" >&2
+	exit 1
+}
+
+run_installer() {
+	case " $(cat /proc/cmdline) " in
+		*' kerndd.mode=live '*) ;;
+		*) fail 'installation is available only from the kerndd Live environment' ;;
+	esac
+	[ "$(id -u)" = 0 ] || fail 'run krn install from the Live root console'
+
+	installer_archive=/media/cdrom/boot/initramfs-installer.cpio.gz
+	[ -r "$installer_archive" ] || fail 'the installer image is unavailable; boot the kerndd Live ISO'
+	command -v chroot >/dev/null 2>&1 || fail 'the Live chroot command is unavailable'
+
+	installer_root=/run/kerndd-installer-root-$$
+	shared_run=/run/kerndd-installer-run
+	cleanup() {
+		umount "$installer_root/run" 2>/dev/null || :
+		umount "$installer_root/media/cdrom" 2>/dev/null || :
+		umount "$installer_root/sys" 2>/dev/null || :
+		umount "$installer_root/proc" 2>/dev/null || :
+		umount "$installer_root/dev/pts" 2>/dev/null || :
+		umount "$installer_root/dev" 2>/dev/null || :
+		rm -rf "$installer_root"
+	}
+	trap cleanup EXIT
+	trap 'exit 1' HUP INT TERM
+	mkdir -m 700 "$installer_root"
+	gzip -t "$installer_archive" || fail 'the installer image is corrupt'
+	if ! (cd "$installer_root" && gzip -dc "$installer_archive" | cpio -idmu --quiet); then
+		fail 'could not unpack the installer image'
+	fi
+	mkdir -p "$shared_run"
+	mount -o bind /dev "$installer_root/dev"
+	mkdir -p "$installer_root/dev/pts"
+	mount -t devpts devpts "$installer_root/dev/pts"
+	mount -t proc proc "$installer_root/proc"
+	mount -t sysfs sysfs "$installer_root/sys"
+	mount -o bind /media/cdrom "$installer_root/media/cdrom"
+	mount -o bind "$shared_run" "$installer_root/run"
+	printf '%s\n' 'Starting the synchronized installer. Use either console.'
+	result=0
+	if KERNDD_INSTALL_REQUEST=1 chroot "$installer_root" /usr/sbin/installer-login; then
+		:
+	else
+		result=$?
+	fi
+	cleanup
+	trap - EXIT HUP INT TERM
+	return "$result"
+}
+
+case ${1:-help} in
+	help|-h|--help)
+		[ "$#" -le 1 ] || { usage >&2; exit 2; }
+		usage
+		;;
+	version)
+		[ "$#" -eq 1 ] || { usage >&2; exit 2; }
+		release=$(sed -n 's/^PRETTY_NAME="\(.*\)"$/\1/p' /etc/os-release)
+		[ -n "$release" ] || release='kerndd Live'
+		printf '%s (Linux %s)\n' "$release" "$(uname -r)"
+		;;
+	install)
+		[ "$#" -eq 1 ] || { usage >&2; exit 2; }
+		run_installer
+		;;
+	*)
+		printf 'krn: unknown Live command: %s\n' "$1" >&2
+		usage >&2
+		exit 2
+		;;
+esac

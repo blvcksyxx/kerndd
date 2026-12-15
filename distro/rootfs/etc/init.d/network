@@ -1,0 +1,119 @@
+#!/bin/sh
+set -eu
+
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
+pidfile=/run/kerndd-network.pid
+state_dir=/run/kerndd-network
+
+stop_client() {
+	client_file=$state_dir/$interface.client
+	if [ -s "$client_file" ]; then
+		client_pid=$(cat "$client_file")
+		kill "$client_pid" 2>/dev/null || :
+		# Wait for the client and its synchronous DHCP hook to finish before
+		# deconfiguring the interface or starting another client.
+		wait "$client_pid" 2>/dev/null || :
+		rm -f "$client_file" "/run/udhcpc-$interface.pid"
+	fi
+}
+
+deconfigure() {
+	if ! interface=$interface /usr/libexec/udhcpc.script deconfig; then
+		printf 'kerndd: DHCP cleanup failed on %s; continuing.\n' "$interface" >&2
+	fi
+}
+
+run_network() {
+	cleanup() {
+		for client_file in "$state_dir"/*.client; do
+			[ -f "$client_file" ] || continue
+			interface=${client_file##*/}
+			interface=${interface%.client}
+			stop_client
+			deconfigure
+		done
+		rm -f "$pidfile" "$state_dir"/*.down
+		rmdir "$state_dir" 2>/dev/null || :
+	}
+	trap cleanup EXIT
+	trap 'exit 0' HUP INT TERM
+	mkdir -p "$state_dir"
+	while :; do
+		for netdev in /sys/class/net/*; do
+			[ -r "$netdev/type" ] || continue
+			[ "$(cat "$netdev/type")" = 1 ] || continue
+			interface=${netdev##*/}
+			[ "$interface" = lo ] && continue
+
+			ip link set dev "$interface" up 2>/dev/null || continue
+			pidfile_interface=/run/udhcpc-$interface.pid
+			link_state=$state_dir/$interface.down
+			client_file=$state_dir/$interface.client
+			if [ -r "$netdev/carrier" ] && [ "$(cat "$netdev/carrier" 2>/dev/null || :)" = 0 ]; then
+				if [ ! -e "$link_state" ]; then
+					: > "$link_state"
+					stop_client
+					deconfigure
+				fi
+				continue
+			fi
+			rm -f "$link_state"
+
+			if [ -s "$client_file" ]; then
+				client_pid=$(cat "$client_file")
+				if [ -e "/run/udhcpc-$interface.hook-failed" ]; then
+					printf 'kerndd: restarting DHCP on %s after hook failure.\n' "$interface" >&2
+					stop_client
+					deconfigure
+				elif kill -0 "$client_pid" 2>/dev/null; then
+					continue
+				else
+					wait "$client_pid" 2>/dev/null || :
+					rm -f "$client_file" "$pidfile_interface"
+				fi
+			fi
+
+			# Respect an already running client started outside this service.
+			if [ -s "$pidfile_interface" ]; then
+				client_pid=$(cat "$pidfile_interface")
+				if kill -0 "$client_pid" 2>/dev/null; then
+					continue
+				fi
+				rm -f "$pidfile_interface"
+			fi
+
+			printf 'kerndd: starting DHCP on %s.\n' "$interface"
+			# Keep the client in the foreground so this service can wait for
+			# it and its hooks before handling a link change.
+			udhcpc -i "$interface" -f -p "$pidfile_interface" \
+				-s /usr/libexec/udhcpc.script -t 0 -T 5 8>&- >/dev/null &
+			printf '%s\n' "$!" > "$client_file"
+		done
+		sleep 3
+	done
+}
+
+case ${1:-start} in
+	start)
+		# The service holds this lock for its lifetime. The DHCP children
+		# close it before exec so they cannot keep the service locked.
+		exec 8> /run/kerndd-network.lock
+		if ! flock -n 8; then
+			printf '%s\n' 'kerndd: network service is already running.'
+			exit 0
+		fi
+		rm -f "$pidfile"
+		run_network </dev/null >/dev/null &
+		service_pid=$!
+		printf '%s\n' "$service_pid" > "$pidfile"
+		;;
+	stop)
+		if [ -s "$pidfile" ]; then
+			pid=$(cat "$pidfile")
+			kill "$pid" 2>/dev/null || :
+		fi
+		;;
+	*) printf 'Usage: %s {start|stop}\n' "$0" >&2; exit 2 ;;
+esac

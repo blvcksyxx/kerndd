@@ -1,0 +1,57 @@
+#!/bin/ash
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /dev/pts
+if ! mount -t devpts devpts /dev/pts; then
+	printf '%s\n' 'kerndd: WARNING: could not mount devpts; sudo and PTY applications may fail.' >&2
+fi
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+hostname -F /etc/hostname
+cmdline=" $(cat /proc/cmdline) "
+case $cmdline in
+	*' kerndd.mode='*) ;;
+	*)
+		if ! mount -o remount,rw /; then
+			printf '%s\n' 'kerndd: ERROR: could not remount / read-write; login and networking are disabled.' >&2
+			exec /sbin/sulogin
+		fi
+		root_options=$(awk '$2 == "/" { print $4; exit }' /proc/mounts)
+		case ",$root_options," in
+			*,rw,*) ;;
+			*) printf '%s\n' 'kerndd: ERROR: / is still not writable; login and networking are disabled.' >&2; exec /sbin/sulogin ;;
+		esac
+		;;
+esac
+if ! mount -a; then
+	printf '%s\n' 'kerndd: ERROR: one or more filesystems in /etc/fstab could not be mounted.' >&2
+fi
+for cdrom in /dev/sr0 /dev/sr1; do
+	[ -b "$cdrom" ] || continue
+	mount -t iso9660 -o ro "$cdrom" /media/cdrom 2>/dev/null && break
+done
+case $cmdline in
+	*' kerndd.mode=installer '*) printf '\nkerndd installer environment.\n' ;;
+	*' kerndd.mode=rescue '*) printf '\nkerndd Rescue environment. Diagnostics are available locally.\n' ;;
+	*' kerndd.mode=live '*) printf '\nkerndd Live environment. Select Install from the GRUB menu to install.\n' ;;
+esac
+if [ -x /etc/init.d/sshd ] && [ -f /etc/sshd.enabled ]; then
+	/etc/init.d/sshd start || printf '%s\n' 'kerndd: sshd startup failed.' >&2
+fi
+ifconfig lo 127.0.0.1 up
+network_mode=dhcp
+if [ -r /etc/kerndd-network-mode ]; then
+	network_mode=$(cat /etc/kerndd-network-mode)
+fi
+case " $(cat /proc/cmdline) " in
+	*' kerndd.mode=rescue '*) ;;
+	*)
+		if [ "$network_mode" = offline ]; then
+			printf '%s\n' 'kerndd: automatic Ethernet configuration is disabled.'
+		else
+			[ "$network_mode" = dhcp ] || printf '%s\n' 'kerndd: invalid network mode; using DHCP.' >&2
+			/etc/init.d/network start
+		fi
+		;;
+esac
